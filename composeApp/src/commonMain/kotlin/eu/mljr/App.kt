@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ExperimentalGraphicsApi
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -155,7 +154,7 @@ fun App() {
                                             )
                                         val tapOffset =
                                             Pair((tap.x / cellSize.width).toInt(), (tap.y / cellSize.height).toInt())
-                                        game.set(offset + tapOffset, !(game get (offset + tapOffset)).state)
+                                        game.set(offset + tapOffset, !(game get (offset + tapOffset)))
                                         //println("CLicked at: $tap. -> / ${cellSize.width}; ${cellSize.height} -> Cell ${offset + tapOffset}")
                                         //Output for designing pre-made Cell structures
                                         //println("set(offset + Pair(${(offset + tapOffset).first},${(offset + tapOffset).second}), CellState.ALIVE)")
@@ -166,27 +165,28 @@ fun App() {
                         }) {
                     inset {
                         //drawRect(Color.LightGray, Offset(0f, 0f), Size(scope.maxWidth.value, scope.maxHeight.value))
-                        for (w in 0 until nrCellsWidth) {
-                            for (h in 0 until nrCellsHeight) {
-                                if ((Pair(w, h) + offset).first >= game.width || (Pair(
-                                        w,
-                                        h
-                                    ) + offset).second >= game.height
-                                ) break
-                                drawRect(
-                                    size = cellSize,
-                                    color = if ((game get (Pair(
-                                            w,
-                                            h
-                                        ) + offset)).state == CellState.ALIVE
-                                    ) selectedColor else selectedColor.complement(),
-                                    topLeft = Offset(cellSize.width * w, cellSize.height * h)
-                                )
-                                drawRect(
-                                    size = Size(cellSize.width + 1, cellSize.height + 1),
-                                    color = Color.Gray,
-                                    topLeft = Offset(cellSize.width * w, cellSize.height * h),
-                                    style = Stroke(2f)
+                        // Reading generation makes the canvas redraw on every board change.
+                        game.generation
+                        val ox = offset.first
+                        val oy = offset.second
+                        // only the part of the view that is still on the board
+                        val cols = max(0, min(nrCellsWidth, game.width - ox))
+                        val rows = max(0, min(nrCellsHeight, game.height - oy))
+                        val cw = cellSize.width
+                        val ch = cellSize.height
+                        // dead cells: one rectangle for the whole visible board
+                        drawRect(
+                            color = selectedColor.complement(),
+                            topLeft = Offset.Zero,
+                            size = Size(cw * cols, ch * rows)
+                        )
+                        // live cells
+                        for (w in 0 until cols) {
+                            for (h in 0 until rows) {
+                                if (game.isAlive(ox + w, oy + h)) drawRect(
+                                    color = selectedColor,
+                                    topLeft = Offset(cw * w, ch * h),
+                                    size = cellSize
                                 )
                                 // For Debugging print index of every cell
                                 /*drawContext.canvas.nativeCanvas.apply {
@@ -200,6 +200,13 @@ fun App() {
                                 }*/
                             }
                         }
+                        // grid: one line per row and column instead of a stroked rectangle per cell
+                        for (w in 0..cols) drawLine(
+                            Color.Gray, Offset(cw * w, 0f), Offset(cw * w, ch * rows), strokeWidth = 2f
+                        )
+                        for (h in 0..rows) drawLine(
+                            Color.Gray, Offset(0f, ch * h), Offset(cw * cols, ch * h), strokeWidth = 2f
+                        )
                     }
                 }
                 // Zoom
